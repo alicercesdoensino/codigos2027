@@ -1361,7 +1361,7 @@ function preparar(linhas) {
 
 /* ===== CONFIGURAÇÃO (guardada neste navegador até "Nova composição") ===== */
 const CHAVE = 'painel-codigos-composicao';
-const vazio = () => ({ escola: '', professor: false, faixas: {}, etapa: 1, vista: 'completa', filtros: {}, busca: '' });
+const vazio = () => ({ escola: '', comProfessor: true, faixas: {}, etapa: 1, vista: 'completa', filtros: {}, busca: '' });
 let cfg = vazio();
 const guardar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(cfg)); } catch { /* sem armazenamento */ } };
 const daFaixa = nome => cfg.faixas[nome] ??= { sim: false, acab: '', opcs: [] };
@@ -1389,7 +1389,7 @@ function comporFaixa(f) {
   const noAcab = new Set(al.filter(r => !r.opc && r.acab === c.acab).map(r => semAcab(r.desc)));
   for (const r of f.itens) {
     if (r.opc && !c.opcs.includes(r.tipo)) continue;
-    if (r.dest !== 'ALUNO') { if (cfg.professor) por(r); continue; } // professor não depende do acabamento
+    if (r.dest !== 'ALUNO') { if (cfg.comProfessor) por(r); continue; } // professor não depende do acabamento
     if (r.acab === c.acab) por(r);
     // Opcional que não existe no acabamento escolhido entra no que existir
     else if (r.opc) { if (!al.some(x => x.tipo === r.tipo && x.acab === c.acab)) por(r); }
@@ -1426,7 +1426,7 @@ function pintarMatriz() {
   const m = marcadas().length;
   $('todas').checked = m === FAIXAS.length;
   $('todas').indeterminate = m > 0 && m < FAIXAS.length;
-  $('professor').checked = cfg.professor;
+  $('professor').checked = cfg.comProfessor;
   $('resumo').textContent = m ? `${m} ${m === 1 ? 'faixa marcada' : 'faixas marcadas'}, ${total} materiais` : 'Nenhuma faixa marcada';
   if (!document.querySelector('.falta')) $('erro').hidden = true;
   guardar();
@@ -1461,7 +1461,7 @@ $('matriz').onclick = e => {
   pintarMatriz();
 };
 const errar = t => { $('erro').textContent = t; $('erro').hidden = false; };
-$('professor').onchange = e => { cfg.professor = e.target.checked; pintarMatriz(); };
+$('professor').onchange = e => { cfg.comProfessor = e.target.checked; pintarMatriz(); };
 $('escola').oninput = e => { cfg.escola = e.target.value; guardar(); };
 $('gerar').onclick = () => {
   const fs = marcadas();
@@ -1506,7 +1506,8 @@ function montarFiltros() {
     const op = [...new Set(linhas.flatMap(l => l.regs.map(r => r[i])))].filter(Boolean);
     if (i === 3) op.sort((a, b) => ORDEM_PER.indexOf(a) - ORDEM_PER.indexOf(b));
     const m = cfg.filtros[i] = (cfg.filtros[i] || []).filter(v => op.includes(v));
-    if (op.length < 2) { cfg.filtros[i] = []; return; } // uma opção só não filtra nada
+    if (op.length < 2 && i) { // aluno/professor aparece sempre
+      cfg.filtros[i] = []; return; } // uma opção só não filtra nada
     const s = document.createElement('section');
     s.className = 'seg';
     s.setAttribute('aria-labelledby', 'seg' + i);
