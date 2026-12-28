@@ -31,7 +31,7 @@ button{cursor:pointer}
 .bt.forte:hover{background:#ff9c4a}
 
 /* Topo */
-header{grid-row:1;display:flex;align-items:center;gap:16px;padding:12px 16px 12px 0;background:var(--teal);color:var(--noite)}
+header{grid-row:1;min-height:64px;display:flex;align-items:center;gap:16px;padding:12px 16px 12px 0;background:var(--teal);color:var(--noite)}
 h1{margin:-12px 0;padding:0 16px;align-self:stretch;display:flex;align-items:center;font-size:26px;line-height:1.1;color:var(--laranja);background:var(--noite);width:344px;flex:none}
 header label{font-weight:700}
 #escola{flex:1;max-width:460px;min-width:0;height:40px;border:1px solid var(--teal-escuro);background:var(--papel);padding:0 12px;color:var(--tinta)}
@@ -41,6 +41,7 @@ header label{font-weight:700}
 #configurar{grid-row:3;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 .cab{display:flex;align-items:center;gap:8px 24px;padding:12px 16px;flex-wrap:wrap}
 .cab h2{margin:0;font-size:22px}
+.cab h2:focus{outline:none}
 .cab p{margin:0;color:var(--tinta-2);flex:1 1 320px}
 .cab label{display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
 input[type=checkbox],input[type=radio]{width:18px;height:18px;margin:0;accent-color:var(--teal-escuro);cursor:pointer;flex:none}
@@ -73,6 +74,7 @@ input[type=checkbox],input[type=radio]{width:18px;height:18px;margin:0;accent-co
 #consultar{grid-row:3;display:grid;grid-template:auto minmax(0,1fr) / 344px minmax(0,1fr)}
 #consultar.completa{grid-template-columns:minmax(0,1fr)}
 #consultar.completa #filtros,#consultar.completa #abrir-filtros{display:none}
+#consultar h2:has(+ .vistas[hidden]){margin-right:auto}
 #consultar .cab{grid-column:1/-1;border-bottom:1px solid var(--borda)}
 .vistas{display:flex;margin-right:auto}
 .vistas button{border:1px solid var(--teal-escuro);background:var(--papel);height:40px;padding:0 16px}
@@ -138,7 +140,7 @@ footer{grid-row:4;display:flex;justify-content:space-between;gap:16px;padding:6p
 #manual{position:fixed;inset:auto 16px 48px auto;background:var(--papel);border:2px solid var(--laranja);padding:12px 16px;max-width:320px;z-index:5}
 
 @media (max-width:820px){
-  header{flex-wrap:wrap;gap:8px;padding:0 12px 10px}
+  header{min-height:0;flex-wrap:wrap;gap:8px;padding:0 12px 10px}
   h1{width:calc(100% + 24px);margin:0 -12px;padding:10px 12px;font-size:22px}
   #escola{font-size:16px}
   .cab{padding:10px 12px}
@@ -189,6 +191,7 @@ footer{grid-row:4;display:flex;justify-content:space-between;gap:16px;padding:6p
   <div class="rolo"><table id="matriz"><caption class="so-leitor">Composição por faixa etária</caption><thead></thead><tbody></tbody></table></div>
   <div class="acao">
     <span id="resumo" role="status"></span><span id="erro" role="alert" hidden></span>
+    <button class="bt" id="ver-todos">Visualizar todos os códigos</button>
     <button class="bt forte" id="gerar">Gerar composição dos kits</button>
   </div>
 </main>
@@ -218,7 +221,7 @@ footer{grid-row:4;display:flex;justify-content:space-between;gap:16px;padding:6p
         <tr class="titulos"><th><span class="so-leitor">Linha</span></th><th scope="col">Código do produto</th><th scope="col">Descrição do produto</th></tr>
       </thead>
     </table>
-    <div id="nada" hidden><p>Nenhum material da composição com esses filtros.</p><button class="bt" id="limpar-nada">Limpar filtros</button></div>
+    <div id="nada" hidden><p>Nenhum material com esses filtros.</p><button class="bt" id="limpar-nada">Limpar filtros</button></div>
   </div>
 </main>
 
@@ -1361,6 +1364,7 @@ function classificar(per, equiv, tipo, desc, tipos) {
   }
   return pares;
 }
+const ordemFaixa = f => (/INF/.test(f) ? 0 : /ANO/.test(f) ? 100 : 200) + (parseInt(f) || 0);
 let BASE, FAIXAS, ACABS, OPCIONAIS;
 function preparar(linhas) {
   BASE = linhas.map(l => l.map(x => String(x).replace(/\s+/g, ' ').trim())).filter(l => l[7] && l[8])
@@ -1374,8 +1378,7 @@ function preparar(linhas) {
   const opc = unicos(BASE.filter(r => r.comp === 'OPCIONAL').map(r => r.tipo));
   BASE.forEach(r => { r.opc = opc.includes(r.tipo); });
   ACABS = unicos(alunos.map(r => r.acab)).filter(Boolean).sort((a, b) => (b === 'FURADO') - (a === 'FURADO'));
-  const ordem = f => (/INF/.test(f) ? 0 : /ANO/.test(f) ? 100 : 200) + (parseInt(f) || 0);
-  FAIXAS = unicos(alunos.map(r => r.faixa)).filter(Boolean).sort((a, b) => ordem(a) - ordem(b)).map(nome => {
+  FAIXAS = unicos(alunos.map(r => r.faixa)).filter(Boolean).sort((a, b) => ordemFaixa(a) - ordemFaixa(b)).map(nome => {
     const seg = alunos.find(r => r.faixa === nome).seg;
     // Material sem faixa etária (Arte e Música) vale para todas as faixas do segmento
     const itens = BASE.filter(r => r.faixa === nome || (!r.faixa && r.seg === seg));
@@ -1387,7 +1390,9 @@ function preparar(linhas) {
 
 /* ===== CONFIGURAÇÃO (guardada neste navegador até "Nova composição") ===== */
 const CHAVE = 'painel-codigos-composicao';
-const vazio = () => ({ escola: '', comProfessor: true, faixas: {}, etapa: 1, vista: 'completa', filtros: {}, busca: '' });
+const vazio = () => ({ escola: '', comProfessor: true, faixas: {}, etapa: 1, vista: 'completa', filtros: {}, busca: '', todos: { filtros: {}, busca: '' } });
+// Etapas: 1 configurar, 2 composição da escola, 3 todos os códigos (com filtros próprios)
+const visao = () => cfg.etapa === 3 ? cfg.todos : cfg;
 let cfg = vazio();
 const guardar = () => { try { localStorage.setItem(CHAVE, JSON.stringify(cfg)); } catch { /* sem armazenamento */ } };
 const daFaixa = nome => cfg.faixas[nome] ??= { sim: false, acab: '', opcs: [] };
@@ -1404,13 +1409,24 @@ function recuperar() {
 
 /* ===== COMPOSIÇÃO ===== */
 const semAcab = d => semAcento(d).replace(/ENCAR?DERNADO|FURADO|[º°]/g, '').replace(/\s+/g, ' ').trim();
+// Cada código aparece uma vez por faixa, com todas as classificações em que ele se encaixa
+function juntar(saida, r, faixa, acab) {
+  const k = r.cod + '|' + r.desc;
+  if (!saida.has(k)) saida.set(k, { cod: r.cod, desc: r.desc, regs: [] });
+  for (const [per, tipo] of r.pares) for (const formato of r.formatos) saida.get(k).regs.push([r.dest, r.seg, faixa, per, acab || r.acab, r.opc ? 'OPCIONAL' : 'OBRIGATÓRIO', tipo, formato]);
+}
+const SEM_FAIXA = 'SEM FAIXA ETÁRIA';
+function todosOsCodigos() {
+  const g = new Map();
+  for (const r of BASE) {
+    const nome = r.faixa || SEM_FAIXA;
+    if (!g.has(nome)) g.set(nome, new Map());
+    juntar(g.get(nome), r, nome);
+  }
+  return [...g].sort(([a], [b]) => ordemFaixa(a) - ordemFaixa(b)).map(([nome, itens]) => ({ nome, acab: '', itens: [...itens.values()] }));
+}
 function comporFaixa(f) {
-  const c = daFaixa(f.nome), saida = new Map();
-  const por = (r, acab) => {
-    const k = r.cod + '|' + r.desc;
-    if (!saida.has(k)) saida.set(k, { cod: r.cod, desc: r.desc, regs: [] });
-    for (const [per, tipo] of r.pares) for (const formato of r.formatos) saida.get(k).regs.push([r.dest, r.seg, f.nome, per, acab || r.acab, r.opc ? 'OPCIONAL' : 'OBRIGATÓRIO', tipo, formato]);
-  };
+  const c = daFaixa(f.nome), saida = new Map(), por = (r, acab) => juntar(saida, r, f.nome, acab);
   const al = f.itens.filter(r => r.dest === 'ALUNO');
   const noAcab = new Set(al.filter(r => !r.opc && r.acab === c.acab).map(r => semAcab(r.desc)));
   for (const r of f.itens) {
@@ -1511,10 +1527,11 @@ const ORDEM_PER = ['1º BIM', '2º BIM', '3º BIM', '4º BIM', 'ANUAL', '1º SEM
 function montarComposicao() {
   document.querySelectorAll('#lista tbody').forEach(t => t.remove());
   linhas = []; anterior = null; $('ultimo').textContent = '';
-  grupos = marcadas().map(f => {
-    const tb = document.createElement('tbody'), acab = daFaixa(f.nome).acab;
-    tb.innerHTML = `<tr class="faixa"><th class="num"></th><th colspan="2" scope="rowgroup">${esc(f.nome)}<span></span></th></tr>`;
-    const suas = comporFaixa(f).map(({ cod, desc, regs }) => {
+  const partes = cfg.etapa === 3 ? todosOsCodigos() : marcadas().map(f => ({ nome: f.nome, acab: daFaixa(f.nome).acab, itens: comporFaixa(f) }));
+  grupos = partes.map(({ nome, acab, itens }) => {
+    const tb = document.createElement('tbody');
+    tb.innerHTML = `<tr class="faixa"><th class="num"></th><th colspan="2" scope="rowgroup">${esc(nome)}<span></span></th></tr>`;
+    const suas = itens.map(({ cod, desc, regs }) => {
       const tr = document.createElement('tr');
       tr.innerHTML = `<th scope="row" class="num"></th><td><div class="cod"><b>${esc(cod)}</b><button class="copiar" title="Copiar código" aria-label="Copiar código ${esc(cod)}">${ICONE_COPIAR}</button></div></td><td class="desc">${esc(desc)}</td>`;
       tb.append(tr);
@@ -1534,22 +1551,22 @@ function montarFiltros() {
     const op = [...new Set(linhas.flatMap(l => l.regs.map(r => r[i])))].filter(Boolean);
     if (i === 7) op.sort();
     if (i === 3) op.sort((a, b) => ORDEM_PER.indexOf(a) - ORDEM_PER.indexOf(b));
-    const m = cfg.filtros[i] = (cfg.filtros[i] || []).filter(v => op.includes(v));
+    const m = visao().filtros[i] = (visao().filtros[i] || []).filter(v => op.includes(v));
     if (op.length < 2 && i) { // aluno/professor aparece sempre
-      cfg.filtros[i] = []; return; } // uma opção só não filtra nada
+      visao().filtros[i] = []; return; } // uma opção só não filtra nada
     const s = document.createElement('section');
     s.className = 'seg';
     s.setAttribute('aria-labelledby', 'seg' + i);
     s.innerHTML = `<div class="seg-topo"><h3 id="seg${i}">${titulo}</h3>
       <button class="varios" aria-pressed="${varios[i]}" title="Marcar várias opções" aria-label="Marcar várias opções em ${titulo}">${ICONE_VARIOS}</button>
       <button class="limpar" title="Limpar filtro" aria-label="Limpar filtro ${titulo}">${ICONE_LIMPAR}</button></div>
-      <div class="opcoes" style="grid-template-columns:repeat(${colunas},minmax(0,1fr))">${op.map((o, v) => `<button class="op" data-v="${v}"${o.length > 20 ? ' style="grid-column:1/-1"' : ''}>${esc(rotulo(o))}</button>`).join('')}</div>`;
+      <div class="opcoes" style="grid-template-columns:repeat(${colunas},minmax(0,1fr))">${op.map((o, v) => `<button class="op" data-v="${v}"${o.length > 40 / colunas ? ' style="grid-column:1/-1"' : ''}>${esc(rotulo(o))}</button>`).join('')}</div>`;
     s.querySelector('.varios').onclick = e => { varios[i] = !varios[i]; e.currentTarget.setAttribute('aria-pressed', varios[i]); };
-    s.querySelector('.limpar').onclick = () => { cfg.filtros[i] = []; atualizar(); };
+    s.querySelector('.limpar').onclick = () => { visao().filtros[i] = []; atualizar(); };
     s.querySelector('.opcoes').onclick = e => {
       const b = e.target.closest('.op'); if (!b) return;
-      const v = op[b.dataset.v], m = cfg.filtros[i], tinha = m.includes(v);
-      cfg.filtros[i] = varios[i] || e.ctrlKey || e.metaKey ? (tinha ? m.filter(x => x !== v) : [...m, v]) : tinha && m.length === 1 ? [] : [v];
+      const v = op[b.dataset.v], m = visao().filtros[i], tinha = m.includes(v);
+      visao().filtros[i] = varios[i] || e.ctrlKey || e.metaKey ? (tinha ? m.filter(x => x !== v) : [...m, v]) : tinha && m.length === 1 ? [] : [v];
       atualizar();
     };
     $('segs').append(s);
@@ -1557,12 +1574,12 @@ function montarFiltros() {
   });
 }
 function atualizar() {
-  const filtrada = cfg.vista === 'filtrada';
+  const todos = cfg.etapa === 3, filtrada = todos || cfg.vista === 'filtrada';
   $('consultar').classList.toggle('completa', !filtrada);
   $('ver-completa').setAttribute('aria-pressed', !filtrada);
   $('ver-filtrada').setAttribute('aria-pressed', filtrada);
-  const termos = filtrada ? semAcento(cfg.busca).split(/\s+/).filter(Boolean) : [];
-  const fil = FILTROS.map((_, i) => filtrada ? cfg.filtros[i] : []);
+  const termos = filtrada ? semAcento(visao().busca).split(/\s+/).filter(Boolean) : [];
+  const fil = FILTROS.map((_, i) => filtrada ? visao().filtros[i] : []);
   const disp = FILTROS.map(() => new Set());
   let n = 0;
   for (const g of grupos) {
@@ -1578,27 +1595,27 @@ function atualizar() {
       if (mostra) { q++; l.tr.firstChild.textContent = ++n; }
     }
     g.tb.hidden = !q;
-    g.info.textContent = `${rotulo(g.acab).toLowerCase()}, ${q === g.linhas.length ? q : q + ' de ' + g.linhas.length} ${g.linhas.length === 1 ? 'item' : 'itens'}`;
+    g.info.textContent = `${g.acab ? rotulo(g.acab).toLowerCase() + ', ' : ''}${q === g.linhas.length ? q : q + ' de ' + g.linhas.length} ${g.linhas.length === 1 ? 'item' : 'itens'}`;
   }
   for (const s of segs) {
-    s.limpar.disabled = !cfg.filtros[s.i].length;
+    s.limpar.disabled = !visao().filtros[s.i].length;
     s.ops.forEach((b, v) => {
-      b.setAttribute('aria-pressed', cfg.filtros[s.i].includes(s.op[v]));
+      b.setAttribute('aria-pressed', visao().filtros[s.i].includes(s.op[v]));
       const vazia = !disp[s.i].has(s.op[v]);
       b.classList.toggle('vazia', vazia);
       b.title = vazia ? 'Sem materiais com os filtros atuais' : '';
     });
   }
-  $('limpar-tudo').disabled = !FILTROS.some((_, i) => cfg.filtros[i].length) && !cfg.busca;
-  $('contagem').textContent = n === linhas.length ? `${n} materiais na composição` : `${n} de ${linhas.length} materiais da composição`;
+  $('limpar-tudo').disabled = !FILTROS.some((_, i) => visao().filtros[i].length) && !visao().busca;
+  $('contagem').textContent = todos ? (n === linhas.length ? `${n} códigos` : `${n} de ${linhas.length} códigos`) : n === linhas.length ? `${n} materiais na composição` : `${n} de ${linhas.length} materiais da composição`;
   $('nada').hidden = n > 0;
   document.querySelector('.folha').scrollTop = 0;
   guardar();
 }
-const limparFiltros = () => { cfg.filtros = FILTROS.map(() => []); cfg.busca = $('busca').value = ''; atualizar(); };
+const limparFiltros = () => { visao().filtros = FILTROS.map(() => []); visao().busca = $('busca').value = ''; atualizar(); };
 $('limpar-tudo').onclick = limparFiltros;
 $('limpar-nada').onclick = () => { limparFiltros(); $('busca').focus(); };
-$('busca').oninput = e => { cfg.busca = e.target.value; atualizar(); };
+$('busca').oninput = e => { visao().busca = e.target.value; atualizar(); };
 $('ver-completa').onclick = () => { cfg.vista = 'completa'; atualizar(); };
 $('ver-filtrada').onclick = () => { cfg.vista = 'filtrada'; atualizar(); };
 $('abrir-filtros').onclick = e => {
@@ -1607,6 +1624,7 @@ $('abrir-filtros').onclick = e => {
   e.target.textContent = aberto ? 'Ocultar filtros' : 'Mostrar filtros';
 };
 $('editar').onclick = () => irPara(1);
+$('ver-todos').onclick = () => irPara(3);
 $('nova').onclick = () => {
   $('conf-p').textContent = `As faixas, os acabamentos, os opcionais e os filtros ${cfg.escola.trim() ? 'de ' + cfg.escola.trim() : 'desta escola'} serão limpos. Não dá para desfazer.`;
   $('confirmar').showModal();
@@ -1616,7 +1634,7 @@ $('conf-sim').onclick = () => {
   $('confirmar').close();
   cfg = vazio(); varios.fill(false);
   $('escola').value = $('busca').value = '';
-  montarComposicao();
+  montarComposicao(); // esvazia a lista anterior
   irPara(1);
   document.querySelector('.rolo').scrollTo(0, 0);
   $('escola').focus();
@@ -1625,10 +1643,15 @@ $('conf-sim').onclick = () => {
 function irPara(etapa) {
   cfg.etapa = etapa;
   $('configurar').hidden = etapa !== 1;
-  $('consultar').hidden = etapa !== 2;
+  $('consultar').hidden = etapa === 1;
+  const todos = etapa === 3;
+  document.querySelector('#consultar h2').textContent = todos ? 'Todos os códigos' : 'Composição dos kits';
+  document.querySelector('.vistas').hidden = $('nova').hidden = $('escola').hidden = document.querySelector('header label').hidden = todos;
+  $('editar').textContent = todos ? 'Voltar à configuração' : 'Editar composição';
+  $('filtros').setAttribute('aria-label', todos ? 'Filtros de todos os códigos' : 'Filtros da composição');
   $('erro').hidden = true;
   if (etapa === 1) { $('contagem').textContent = $('ultimo').textContent = ''; pintarMatriz(); }
-  else { montarComposicao(); atualizar(); document.querySelector('#consultar h2').focus(); }
+  else { $('busca').value = visao().busca; montarComposicao(); atualizar(); document.querySelector('#consultar h2').focus(); }
 }
 
 /* ===== COPIAR ===== */
@@ -1671,8 +1694,8 @@ $('lista').onclick = async e => {
   $('base').textContent = 'Base: ' + (origem || `cópia interna de ${COPIA_DE}`);
   recuperar();
   montarMatriz();
-  $('escola').value = cfg.escola; $('busca').value = cfg.busca;
-  irPara(cfg.etapa === 2 && marcadas().length && marcadas().every(f => daFaixa(f.nome).acab) ? 2 : 1);
+  $('escola').value = cfg.escola;
+  irPara(cfg.etapa === 3 ? 3 : cfg.etapa === 2 && marcadas().length && marcadas().every(f => daFaixa(f.nome).acab) ? 2 : 1);
 })();
 </script>
 </body>
